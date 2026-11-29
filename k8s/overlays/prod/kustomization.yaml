@@ -1,22 +1,22 @@
 # Cloud (k3s on EC2) or any real cluster. The CI pipeline sets the image tag:
-#   cd k8s/overlays/prod && kustomize edit set image ghcr.io/kronjuvel1/corebank-api=ghcr.io/<you>/corebank-api:<git-sha>
+#   cd k8s/overlays/prod && kustomize edit set image ghcr.io/kronjuvel1/sentimo-api=ghcr.io/<you>/sentimo-api:<git-sha>
 #
-# The `corebank-db` Secret is NOT in Git. Create it once on the cluster, e.g.:
-#   kubectl -n corebank create secret generic corebank-db \
+# The `sentimo-db` Secret is NOT in Git. Create it once on the cluster, e.g.:
+#   kubectl -n sentimo create secret generic sentimo-db \
 #     --from-literal=POSTGRES_PASSWORD="$PW" \
-#     --from-literal=DATABASE_URL="postgresql+psycopg://corebank:$PW@postgres:5432/corebank"
+#     --from-literal=DATABASE_URL="postgresql+psycopg://sentimo:$PW@postgres:5432/sentimo"
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: corebank
+namespace: sentimo
 resources:
   - ../../base
 
 images:
-  - name: ghcr.io/kronjuvel1/corebank-api
+  - name: ghcr.io/kronjuvel1/sentimo-api
     newTag: latest
 
 configMapGenerator:
-  - name: corebank-api
+  - name: sentimo-api
     behavior: merge
     literals:
       - APP_ENV=prod
@@ -25,7 +25,7 @@ configMapGenerator:
 patches:
   - target:
       kind: Ingress
-      name: corebank-api
+      name: sentimo-api
     patch: |-
       # No DNS name for the showcase: answer on the node's public IP.
       # Add your domain + cert-manager TLS here when you have one.

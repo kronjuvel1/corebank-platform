@@ -3,8 +3,8 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from corebank.config import Settings
-from corebank.main import create_app
+from sentimo.config import Settings
+from sentimo.main import create_app
 
 
 @pytest.fixture()
@@ -115,5 +115,5 @@ def test_transfer_history_and_metrics(client):
     history = client.get(f"/accounts/{a['id']}/transfers").json()
     assert len(history) == 2
     body = client.get("/metrics").text
-    assert 'corebank_transfers_total{outcome="success"}' in body
+    assert 'sentimo_transfers_total{outcome="success"}' in body
     assert 'route="/accounts/{account_id}"' in body

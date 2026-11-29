@@ -30,7 +30,7 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: postgres
-        app.kubernetes.io/part-of: corebank
+        app.kubernetes.io/part-of: sentimo
     spec:
       securityContext:
         runAsNonRoot: true
@@ -47,23 +47,23 @@ spec:
               containerPort: 5432
           env:
             - name: POSTGRES_DB
-              value: corebank
+              value: sentimo
             - name: POSTGRES_USER
-              value: corebank
+              value: sentimo
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: corebank-db
+                  name: sentimo-db
                   key: POSTGRES_PASSWORD
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
           readinessProbe:
             exec:
-              command: ["pg_isready", "-U", "corebank", "-d", "corebank"]
+              command: ["pg_isready", "-U", "sentimo", "-d", "sentimo"]
             periodSeconds: 5
           livenessProbe:
             exec:
-              command: ["pg_isready", "-U", "corebank", "-d", "corebank"]
+              command: ["pg_isready", "-U", "sentimo", "-d", "sentimo"]
             initialDelaySeconds: 20
             periodSeconds: 10
           resources:

@@ -15,7 +15,7 @@ terraform {
   # State is local for a one-person showcase. For a team, move it to S3 with locking:
   # backend "s3" {
   #   bucket       = "your-tf-state-bucket"
-  #   key          = "corebank/terraform.tfstate"
+  #   key          = "sentimo/terraform.tfstate"
   #   region       = "ap-southeast-1"
   #   use_lockfile = true
   # }
@@ -26,7 +26,7 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project   = "corebank-platform"
+      Project   = "sentimo"
       ManagedBy = "terraform"
       Owner     = var.owner
     }

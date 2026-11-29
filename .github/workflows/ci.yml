@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/corebank-api
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/sentimo-api
 
 jobs:
   test:
@@ -42,7 +42,7 @@ jobs:
           ruff check .
           ruff format --check .
       - name: Test with coverage
-        run: pytest --cov=corebank --cov-report=term-missing --cov-fail-under=80
+        run: pytest --cov=sentimo --cov-report=term-missing --cov-fail-under=80
 
   iac:
     name: Infrastructure-as-code checks
@@ -99,7 +99,7 @@ jobs:
         with:
           context: app
           load: true
-          tags: corebank-api:ci
+          tags: sentimo-api:ci
           build-args: APP_VERSION=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -111,7 +111,7 @@ jobs:
           TRIVY_IMAGE: aquasec/trivy:0.58.1
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
-            "$TRIVY_IMAGE" image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 corebank-api:ci
+            "$TRIVY_IMAGE" image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 sentimo-api:ci
 
       - name: Generate SARIF report for GitHub Security
         if: always()
@@ -119,18 +119,18 @@ jobs:
           TRIVY_IMAGE: aquasec/trivy:0.58.1
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
-            -v "$PWD:/out" "$TRIVY_IMAGE" image --format sarif --output /out/trivy.sarif corebank-api:ci
+            -v "$PWD:/out" "$TRIVY_IMAGE" image --format sarif --output /out/trivy.sarif sentimo-api:ci
       - uses: github/codeql-action/upload-sarif@v4
         if: always() && github.event_name == 'push' && hashFiles('trivy.sarif') != ''
         with:
           sarif_file: trivy.sarif
 
       - name: Save image for the e2e job
-        run: docker save corebank-api:ci -o /tmp/corebank-api.tar
+        run: docker save sentimo-api:ci -o /tmp/sentimo-api.tar
       - uses: actions/upload-artifact@v4
         with:
           name: image
-          path: /tmp/corebank-api.tar
+          path: /tmp/sentimo-api.tar
           retention-days: 1
 
       - name: Log in to GHCR
@@ -144,7 +144,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           for tag in "${GITHUB_SHA}" latest; do
-            docker tag corebank-api:ci "${IMAGE_NAME}:${tag}"
+            docker tag sentimo-api:ci "${IMAGE_NAME}:${tag}"
             docker push "${IMAGE_NAME}:${tag}"
           done
 
@@ -161,25 +161,25 @@ jobs:
       - name: Create kind cluster
         uses: helm/kind-action@v1.10.0
         with:
-          cluster_name: corebank-ci
+          cluster_name: sentimo-ci
       - name: Load image into the cluster
         run: |
-          docker load -i /tmp/corebank-api.tar
-          docker tag corebank-api:ci corebank-api:dev
-          kind load docker-image corebank-api:dev --name corebank-ci
+          docker load -i /tmp/sentimo-api.tar
+          docker tag sentimo-api:ci sentimo-api:dev
+          kind load docker-image sentimo-api:dev --name sentimo-ci
       - name: Deploy dev overlay
         run: |
           kubectl apply -k k8s/overlays/dev
-          kubectl -n corebank rollout status statefulset/postgres --timeout=180s
-          kubectl -n corebank rollout status deployment/corebank-api --timeout=180s
+          kubectl -n sentimo rollout status statefulset/postgres --timeout=180s
+          kubectl -n sentimo rollout status deployment/sentimo-api --timeout=180s
       - name: Smoke and load test
         run: |
-          kubectl -n corebank port-forward svc/corebank-api 8000:80 >/tmp/pf.log 2>&1 &
+          kubectl -n sentimo port-forward svc/sentimo-api 8000:80 >/tmp/pf.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS localhost:8000/readyz && break; sleep 2; done
           python3 scripts/loadgen.py --url http://localhost:8000 --seconds 20 --accounts 10
-          curl -fsS localhost:8000/metrics | grep 'corebank_transfers_total{outcome="success"}'
+          curl -fsS localhost:8000/metrics | grep 'sentimo_transfers_total{outcome="success"}'
       - name: Dump cluster state on failure
         if: failure()
         run: |
-          kubectl -n corebank get all,events -o wide
-          kubectl -n corebank logs -l app.kubernetes.io/name=corebank-api --tail=200
+          kubectl -n sentimo get all,events -o wide
+          kubectl -n sentimo logs -l app.kubernetes.io/name=sentimo-api --tail=200

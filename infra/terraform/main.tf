@@ -28,13 +28,13 @@ data "aws_ami" "al2023" {
 }
 
 resource "aws_key_pair" "admin" {
-  key_name   = "corebank-admin"
+  key_name   = "sentimo-admin"
   public_key = file(pathexpand(var.ssh_public_key_path))
 }
 
 resource "aws_security_group" "node" {
-  name        = "corebank-node"
-  description = "CoreBank k3s node"
+  name        = "sentimo-node"
+  description = "Sentimo k3s node"
   vpc_id      = data.aws_vpc.default.id
 }
 
@@ -90,7 +90,7 @@ resource "aws_instance" "node" {
   }
 
   tags = {
-    Name = "corebank-k3s"
+    Name = "sentimo-k3s"
   }
 }
 
@@ -109,7 +109,7 @@ resource "local_file" "ansible_inventory" {
 
 resource "aws_budgets_budget" "monthly" {
   count        = var.budget_alert_email == "" ? 0 : 1
-  name         = "corebank-monthly"
+  name         = "sentimo-monthly"
   budget_type  = "COST"
   limit_amount = "5"
   limit_unit   = "USD"

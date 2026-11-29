@@ -26,7 +26,7 @@ class Database:
     def create_all(self) -> None:
         # Fine for a showcase. A production service would run Alembic migrations
         # as a separate Kubernetes Job before rolling out new pods.
-        from corebank import models  # noqa: F401  (registers tables)
+        from sentimo import models  # noqa: F401  (registers tables)
 
         Base.metadata.create_all(self.engine)
 

@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/corebank-api
+      IMAGE: ghcr.io/${{ github.repository_owner }}/sentimo-api
     steps:
       - uses: actions/checkout@v4
 
@@ -41,19 +41,19 @@ jobs:
         working-directory: k8s/overlays/prod
         run: |
           curl -sSL "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash -s 5.5.0 .
-          ./kustomize edit set image "ghcr.io/kronjuvel1/corebank-api=${IMAGE}:${{ inputs.image_tag }}"
+          ./kustomize edit set image "ghcr.io/kronjuvel1/sentimo-api=${IMAGE}:${{ inputs.image_tag }}"
           rm kustomize
 
       - name: Apply and wait for rollout
         id: rollout
         run: |
           kubectl apply -k k8s/overlays/prod
-          kubectl -n corebank rollout status deployment/corebank-api --timeout=180s
+          kubectl -n sentimo rollout status deployment/sentimo-api --timeout=180s
 
       - name: Post-deploy smoke test
         id: smoke
         run: |
-          kubectl -n corebank port-forward svc/corebank-api 8000:80 >/dev/null 2>&1 &
+          kubectl -n sentimo port-forward svc/sentimo-api 8000:80 >/dev/null 2>&1 &
           sleep 3
           curl -fsS localhost:8000/readyz
           curl -fsS localhost:8000/version | grep "${{ inputs.image_tag }}"
@@ -62,5 +62,5 @@ jobs:
         if: failure() && (steps.rollout.outcome == 'failure' || steps.smoke.outcome == 'failure')
         run: |
           echo "::error::Deployment failed - rolling back to the previous ReplicaSet"
-          kubectl -n corebank rollout undo deployment/corebank-api
-          kubectl -n corebank rollout status deployment/corebank-api --timeout=180s
+          kubectl -n sentimo rollout undo deployment/sentimo-api
+          kubectl -n sentimo rollout status deployment/sentimo-api --timeout=180s

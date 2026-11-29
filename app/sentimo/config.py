@@ -13,12 +13,12 @@ class Settings:
 
 
 def get_settings() -> Settings:
-    from corebank import __version__
+    from sentimo import __version__
 
     return Settings(
         # SQLite keeps local dev and unit tests dependency-free; Postgres is used in
         # docker-compose, Kubernetes and the cloud deployment.
-        database_url=os.getenv("DATABASE_URL", "sqlite:///./corebank.db"),
+        database_url=os.getenv("DATABASE_URL", "sqlite:///./sentimo.db"),
         log_level=os.getenv("LOG_LEVEL", "INFO"),
         app_env=os.getenv("APP_ENV", "local"),
         version=os.getenv("APP_VERSION", __version__),

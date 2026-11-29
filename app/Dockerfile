@@ -10,9 +10,9 @@ RUN pip wheel --wheel-dir /wheels -r requirements.txt
 # ---- Runtime stage: small, non-root, read-only friendly ----
 FROM python:3.12-slim AS runtime
 ARG APP_VERSION=dev
-LABEL org.opencontainers.image.title="corebank" \
-      org.opencontainers.image.description="CoreBank ledger API" \
-      org.opencontainers.image.source="https://github.com/kronjuvel1/corebank-platform" \
+LABEL org.opencontainers.image.title="sentimo" \
+      org.opencontainers.image.description="Sentimo ledger API" \
+      org.opencontainers.image.source="https://github.com/kronjuvel1/sentimo" \
       org.opencontainers.image.version="${APP_VERSION}"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -25,13 +25,13 @@ RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && rm -rf /var/lib/apt/lists/*
 
-RUN groupadd --system --gid 10001 corebank \
- && useradd --system --uid 10001 --gid corebank --no-create-home --shell /usr/sbin/nologin corebank
+RUN groupadd --system --gid 10001 sentimo \
+ && useradd --system --uid 10001 --gid sentimo --no-create-home --shell /usr/sbin/nologin sentimo
 
 WORKDIR /app
 COPY --from=build /wheels /wheels
 RUN pip install --no-index --find-links=/wheels /wheels/* && rm -rf /wheels
-COPY corebank ./corebank
+COPY sentimo ./sentimo
 
 USER 10001
 EXPOSE 8000
@@ -41,4 +41,4 @@ HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
 
 # One process per container: scale out with more replicas, not more workers.
 # (It also keeps Prometheus metrics accurate, since each worker would have its own counters.)
-CMD ["uvicorn", "corebank.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+CMD ["uvicorn", "sentimo.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

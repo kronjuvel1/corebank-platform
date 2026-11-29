@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from corebank.models import Account, Transfer
+from sentimo.models import Account, Transfer
 
 
 class LedgerError(Exception):

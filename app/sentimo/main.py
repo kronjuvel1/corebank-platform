@@ -1,4 +1,4 @@
-"""HTTP API for the CoreBank ledger."""
+"""HTTP API for the Sentimo ledger."""
 
 import json
 import logging
@@ -12,11 +12,11 @@ from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy.orm import Session
 
-from corebank import ledger
-from corebank.config import Settings, get_settings
-from corebank.db import Database
-from corebank.metrics import HTTP_LATENCY, HTTP_REQUESTS, TRANSFER_AMOUNT, TRANSFERS
-from corebank.schemas import AccountCreate, AccountOut, TransferCreate, TransferOut
+from sentimo import ledger
+from sentimo.config import Settings, get_settings
+from sentimo.db import Database
+from sentimo.metrics import HTTP_LATENCY, HTTP_REQUESTS, TRANSFER_AMOUNT, TRANSFERS
+from sentimo.schemas import AccountCreate, AccountOut, TransferCreate, TransferOut
 
 
 class JsonFormatter(logging.Formatter):
@@ -36,7 +36,7 @@ class JsonFormatter(logging.Formatter):
 def configure_logging(level: str) -> logging.Logger:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(JsonFormatter())
-    logger = logging.getLogger("corebank")
+    logger = logging.getLogger("sentimo")
     logger.handlers = [handler]
     logger.setLevel(level)
     logger.propagate = False
@@ -62,7 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         log.info("startup", extra={"extra_fields": {"env": settings.app_env, "version": settings.version}})
         yield
 
-    app = FastAPI(title="CoreBank Ledger API", version=settings.version, lifespan=lifespan)
+    app = FastAPI(title="Sentimo Ledger API", version=settings.version, lifespan=lifespan)
 
     def get_db() -> Iterator[Session]:
         yield from database.session()

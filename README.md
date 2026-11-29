@@ -1,10 +1,10 @@
-# CoreBank Platform
+# Sentimo
 
 A small core-banking ledger API, shipped the way a bank would run it in production. It is built, tested, scanned and deployed automatically to Kubernetes, with infrastructure as code, a hardened Linux host, monitoring, alerting and an on-call runbook.
 
 The application is deliberately small. **The platform around it is the point.**
 
-![CI](https://github.com/kronjuvel1/corebank-platform/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/kronjuvel1/sentimo/actions/workflows/ci.yml/badge.svg)
 
 ## Architecture
 
@@ -22,8 +22,8 @@ flowchart LR
   subgraph AWS["AWS free tier · ap-southeast-1"]
     tf[Terraform] --> ec2[EC2 Amazon Linux 2023]
     ans[Ansible: CIS-style hardening + k3s] --> ec2
-    subgraph k3s["k3s cluster · namespace corebank"]
-      ing[Traefik ingress] --> api[corebank-api pods\nHPA 2-6 · PDB · NetworkPolicy]
+    subgraph k3s["k3s cluster · namespace sentimo"]
+      ing[Traefik ingress] --> api[sentimo-api pods\nHPA 2-6 · PDB · NetworkPolicy]
       api --> pg[(Postgres StatefulSet)]
     end
     ec2 --- k3s
@@ -61,7 +61,7 @@ make load    # 2 minutes of realistic traffic
 
 - API docs: http://localhost:8000/docs
 - Prometheus: http://localhost:9090 (Status → Rules shows the alerts)
-- Grafana: http://localhost:3000 → *CoreBank - Service Overview*
+- Grafana: http://localhost:3000 → *Sentimo - Service Overview*
 
 Try the API:
 
@@ -84,8 +84,8 @@ Requires Docker, [k3d](https://k3d.io) and kubectl.
 
 ```bash
 make k8s-up     # 2-node cluster, builds the image, deploys, runs a smoke test
-kubectl -n corebank get pods,hpa,pdb,networkpolicy
-open http://corebank.localhost:8080/docs
+kubectl -n sentimo get pods,hpa,pdb,networkpolicy
+open http://sentimo.localhost:8080/docs
 make k8s-down
 ```
 
@@ -93,11 +93,11 @@ Things worth showing in an interview:
 
 ```bash
 # Zero-downtime rollout: watch new pods become Ready before old ones stop
-kubectl -n corebank rollout restart deployment/corebank-api
-kubectl -n corebank get pods -w
+kubectl -n sentimo rollout restart deployment/sentimo-api
+kubectl -n sentimo get pods -w
 
 # Self-healing: delete a pod and watch the Deployment replace it
-kubectl -n corebank delete pod -l app.kubernetes.io/name=corebank-api --wait=false
+kubectl -n sentimo delete pod -l app.kubernetes.io/name=sentimo-api --wait=false
 ```
 
 ### Level 3: AWS free tier (about 20 minutes, and remember to destroy)
@@ -111,10 +111,10 @@ make bootstrap       # Ansible: harden the OS, install k3s, fetch kubeconfig
 
 export KUBECONFIG=$PWD/infra/ansible/kubeconfig
 PW=$(openssl rand -base64 24)
-kubectl create namespace corebank
-kubectl -n corebank create secret generic corebank-db \
+kubectl create namespace sentimo
+kubectl -n sentimo create secret generic sentimo-db \
   --from-literal=POSTGRES_PASSWORD="$PW" \
-  --from-literal=DATABASE_URL="postgresql+psycopg://corebank:$PW@postgres:5432/corebank"
+  --from-literal=DATABASE_URL="postgresql+psycopg://sentimo:$PW@postgres:5432/sentimo"
 kubectl apply -k k8s/overlays/prod
 
 make infra-destroy   # when you're done

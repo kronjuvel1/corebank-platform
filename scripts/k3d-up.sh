@@ -3,8 +3,8 @@
 # Requires: docker, k3d, kubectl.
 set -euo pipefail
 
-CLUSTER="${CLUSTER:-corebank}"
-IMAGE="corebank-api:dev"
+CLUSTER="${CLUSTER:-sentimo}"
+IMAGE="sentimo-api:dev"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 for bin in docker k3d kubectl; do
@@ -25,18 +25,18 @@ k3d image import "$IMAGE" -c "$CLUSTER"
 
 echo ">> deploying"
 kubectl apply -k "$ROOT/k8s/overlays/dev"
-kubectl -n corebank rollout status statefulset/postgres --timeout=180s
-kubectl -n corebank rollout status deployment/corebank-api --timeout=180s
+kubectl -n sentimo rollout status statefulset/postgres --timeout=180s
+kubectl -n sentimo rollout status deployment/sentimo-api --timeout=180s
 
 echo ">> smoke test"
 for i in $(seq 1 30); do
-  if curl -fsS -H "Host: corebank.localhost" http://localhost:8080/readyz; then
+  if curl -fsS -H "Host: sentimo.localhost" http://localhost:8080/readyz; then
     echo
-    echo "CoreBank is up: http://corebank.localhost:8080/docs"
+    echo "Sentimo is up: http://sentimo.localhost:8080/docs"
     exit 0
   fi
   sleep 2
 done
 echo "smoke test failed" >&2
-kubectl -n corebank get pods -o wide
+kubectl -n sentimo get pods -o wide
 exit 1

@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
 set -euo pipefail
-k3d cluster delete "${CLUSTER:-corebank}"
+k3d cluster delete "${CLUSTER:-sentimo}"

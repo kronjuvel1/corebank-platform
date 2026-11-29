@@ -1,25 +1,25 @@
 # Local k3d cluster. Image is built locally and imported with `k3d image import`.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: corebank
+namespace: sentimo
 resources:
   - ../../base
 
 images:
-  - name: ghcr.io/kronjuvel1/corebank-api
-    newName: corebank-api
+  - name: ghcr.io/kronjuvel1/sentimo-api
+    newName: sentimo-api
     newTag: dev
 
 # Dev-only credentials. Never commit real secrets: the prod overlay expects the
 # Secret to come from outside Git (Sealed Secrets, External Secrets, or a CI step).
 secretGenerator:
-  - name: corebank-db
+  - name: sentimo-db
     literals:
-      - POSTGRES_PASSWORD=corebank-dev-only
-      - DATABASE_URL=postgresql+psycopg://corebank:corebank-dev-only@postgres:5432/corebank
+      - POSTGRES_PASSWORD=sentimo-dev-only
+      - DATABASE_URL=postgresql+psycopg://sentimo:sentimo-dev-only@postgres:5432/sentimo
 
 configMapGenerator:
-  - name: corebank-api
+  - name: sentimo-api
     behavior: merge
     literals:
       - APP_ENV=dev
@@ -28,7 +28,7 @@ configMapGenerator:
 patches:
   - target:
       kind: HorizontalPodAutoscaler
-      name: corebank-api
+      name: sentimo-api
     patch: |-
       - op: replace
         path: /spec/minReplicas

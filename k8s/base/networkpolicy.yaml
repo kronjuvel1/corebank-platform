@@ -31,7 +31,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: corebank-api
+      app.kubernetes.io/name: sentimo-api
   policyTypes: ["Ingress"]
   ingress:
     - ports:
@@ -45,7 +45,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: corebank-api
+      app.kubernetes.io/name: sentimo-api
   policyTypes: ["Egress"]
   egress:
     - to:
@@ -69,7 +69,7 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: corebank-api
+              app.kubernetes.io/name: sentimo-api
       ports:
         - protocol: TCP
           port: 5432

@@ -14,10 +14,10 @@ lint: ## Lint and format-check the API
 	cd app && ../.venv/bin/ruff check . && ../.venv/bin/ruff format --check .
 
 test: ## Run unit tests with coverage
-	cd app && ../.venv/bin/pytest --cov=corebank --cov-report=term-missing
+	cd app && ../.venv/bin/pytest --cov=sentimo --cov-report=term-missing
 
 run: ## Run the API locally on SQLite (http://localhost:8000/docs)
-	cd app && ../.venv/bin/uvicorn corebank.main:app --reload
+	cd app && ../.venv/bin/uvicorn sentimo.main:app --reload
 
 # ---- Local stack (Docker Compose) ---------------------------------------------
 up: ## Start API + Postgres + Prometheus + Grafana

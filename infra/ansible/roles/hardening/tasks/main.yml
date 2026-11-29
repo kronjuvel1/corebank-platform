@@ -38,7 +38,7 @@
 
 - name: Harden SSH daemon
   ansible.builtin.copy:
-    dest: /etc/ssh/sshd_config.d/10-corebank-hardening.conf
+    dest: /etc/ssh/sshd_config.d/10-sentimo-hardening.conf
     mode: "0600"
     content: |
       # Managed by Ansible
@@ -58,13 +58,13 @@
   ansible.posix.sysctl:
     name: "{{ item.key }}"
     value: "{{ item.value }}"
-    sysctl_file: /etc/sysctl.d/90-corebank.conf
+    sysctl_file: /etc/sysctl.d/90-sentimo.conf
     reload: true
   loop: "{{ hardening_sysctl | dict2items }}"
 
 - name: Record login and privilege events
   ansible.builtin.copy:
-    dest: /etc/audit/rules.d/50-corebank.rules
+    dest: /etc/audit/rules.d/50-sentimo.rules
     mode: "0600"
     content: |
       -w /etc/passwd -p wa -k identity

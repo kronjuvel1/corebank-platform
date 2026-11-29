@@ -2,19 +2,19 @@
 #   make up      -> start everything
 #   make load    -> generate traffic so the dashboards have data
 #   make down    -> stop and remove containers
-name: corebank
+name: sentimo
 
 services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: corebank
-      POSTGRES_USER: corebank
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-corebank-local-only}
+      POSTGRES_DB: sentimo
+      POSTGRES_USER: sentimo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentimo-local-only}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U corebank -d corebank"]
+      test: ["CMD-SHELL", "pg_isready -U sentimo -d sentimo"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -25,7 +25,7 @@ services:
       args:
         APP_VERSION: local
     environment:
-      DATABASE_URL: postgresql+psycopg://corebank:${POSTGRES_PASSWORD:-corebank-local-only}@postgres:5432/corebank
+      DATABASE_URL: postgresql+psycopg://sentimo:${POSTGRES_PASSWORD:-sentimo-local-only}@postgres:5432/sentimo
       APP_ENV: local
       LOG_LEVEL: INFO
     ports:
