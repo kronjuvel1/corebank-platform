@@ -104,25 +104,24 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # Trivy runs from its official container image, pinned to one version, instead of
+      # through a third-party action: fewer moving parts in the supply chain.
       - name: Scan image for vulnerabilities (Trivy)
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
-        with:
-          image-ref: corebank-api:ci
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: "1"
-          format: table
+        env:
+          TRIVY_IMAGE: aquasec/trivy:0.58.1
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
+            "$TRIVY_IMAGE" image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 corebank-api:ci
 
       - name: Generate SARIF report for GitHub Security
         if: always()
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
-        with:
-          image-ref: corebank-api:ci
-          format: sarif
-          output: trivy.sarif
-          skip-setup-trivy: true
+        env:
+          TRIVY_IMAGE: aquasec/trivy:0.58.1
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
+            -v "$PWD:/out" "$TRIVY_IMAGE" image --format sarif --output /out/trivy.sarif corebank-api:ci
       - uses: github/codeql-action/upload-sarif@v3
-        if: always() && github.event_name == 'push'
+        if: always() && github.event_name == 'push' && hashFiles('trivy.sarif') != ''
         with:
           sarif_file: trivy.sarif
 
