@@ -20,6 +20,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     APP_VERSION=${APP_VERSION}
 
+# Pull in Debian security fixes released after the base image was built.
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd --system --gid 10001 corebank \
  && useradd --system --uid 10001 --gid corebank --no-create-home --shell /usr/sbin/nologin corebank
 
