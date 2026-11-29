@@ -6,7 +6,7 @@ resources:
   - ../../base
 
 images:
-  - name: ghcr.io/your_github_user/corebank-api
+  - name: ghcr.io/kronjuvel1/corebank-api
     newName: corebank-api
     newTag: dev
 

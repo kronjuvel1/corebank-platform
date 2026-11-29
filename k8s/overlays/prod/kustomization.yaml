@@ -1,5 +1,5 @@
 # Cloud (k3s on EC2) or any real cluster. The CI pipeline sets the image tag:
-#   cd k8s/overlays/prod && kustomize edit set image ghcr.io/your_github_user/corebank-api=ghcr.io/<you>/corebank-api:<git-sha>
+#   cd k8s/overlays/prod && kustomize edit set image ghcr.io/kronjuvel1/corebank-api=ghcr.io/<you>/corebank-api:<git-sha>
 #
 # The `corebank-db` Secret is NOT in Git. Create it once on the cluster, e.g.:
 #   kubectl -n corebank create secret generic corebank-db \
@@ -12,7 +12,7 @@ resources:
   - ../../base
 
 images:
-  - name: ghcr.io/your_github_user/corebank-api
+  - name: ghcr.io/kronjuvel1/corebank-api
     newTag: latest
 
 configMapGenerator:

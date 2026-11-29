@@ -12,7 +12,7 @@ FROM python:3.12-slim AS runtime
 ARG APP_VERSION=dev
 LABEL org.opencontainers.image.title="corebank" \
       org.opencontainers.image.description="CoreBank ledger API" \
-      org.opencontainers.image.source="https://github.com/YOUR_GITHUB_USER/corebank-platform" \
+      org.opencontainers.image.source="https://github.com/kronjuvel1/corebank-platform" \
       org.opencontainers.image.version="${APP_VERSION}"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

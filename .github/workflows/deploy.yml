@@ -41,7 +41,7 @@ jobs:
         working-directory: k8s/overlays/prod
         run: |
           curl -sSL "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash -s 5.5.0 .
-          ./kustomize edit set image "ghcr.io/your_github_user/corebank-api=${IMAGE}:${{ inputs.image_tag }}"
+          ./kustomize edit set image "ghcr.io/kronjuvel1/corebank-api=${IMAGE}:${{ inputs.image_tag }}"
           rm kustomize
 
       - name: Apply and wait for rollout

@@ -4,7 +4,7 @@ A small core-banking ledger API, shipped the way a bank would run it in producti
 
 The application is deliberately small. **The platform around it is the point.**
 
-![CI](https://github.com/YOUR_GITHUB_USER/corebank-platform/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/kronjuvel1/corebank-platform/actions/workflows/ci.yml/badge.svg)
 
 ## Architecture
 
@@ -174,10 +174,10 @@ docs/runbook.md         On-call runbook
 
 ## Before you publish
 
-Replace `YOUR_GITHUB_USER` / `your_github_user` with your GitHub username:
+Replace `kronjuvel1` / `kronjuvel1` with your GitHub username:
 
 ```bash
-grep -rl -i 'your_github_user' . --exclude-dir=.git | xargs sed -i 's/YOUR_GITHUB_USER/<you>/g; s/your_github_user/<you-lowercase>/g'
+grep -rl -i 'kronjuvel1' . --exclude-dir=.git | xargs sed -i 's/kronjuvel1/<you>/g; s/kronjuvel1/<you-lowercase>/g'
 ```
 
 Built by **Roberto Santos**, Systems Engineer (IBM Power, IBM i, AIX, RHEL) moving into DevOps.

@@ -42,7 +42,7 @@ spec:
               app.kubernetes.io/name: corebank-api
       containers:
         - name: api
-          image: ghcr.io/your_github_user/corebank-api:latest   # rewritten by kustomize overlays
+          image: ghcr.io/kronjuvel1/corebank-api:latest   # rewritten by kustomize overlays
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
