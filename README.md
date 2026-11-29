@@ -10,6 +10,8 @@
 ![Terraform](https://img.shields.io/badge/terraform-AWS-7B42BC?logo=terraform&logoColor=white)
 ![Ansible](https://img.shields.io/badge/ansible-RHEL-EE0000?logo=ansible&logoColor=white)
 
+**[See how it works: interactive walkthrough](https://kronjuvel1.github.io/sentimo/)**
+
 [Overview](#overview) · [Architecture](#architecture) · [Getting started](#getting-started) · [API](#api-reference) · [CI/CD](#cicd) · [Operations](#operations)
 
 </div>
@@ -232,6 +234,7 @@ Retrying a transfer with the same `Idempotency-Key` returns the original result 
 ├── monitoring/           Prometheus config and alerts, Grafana dashboards
 ├── scripts/              k3d helpers and load generator
 ├── docs/runbook.md       On-call runbook
+├── site/                 Interactive showcase, published to GitHub Pages
 └── .github/              CI, deploy workflows and Dependabot
 ```
 

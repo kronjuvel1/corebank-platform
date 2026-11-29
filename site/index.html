@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Sentimo: a ledger API built and run like core banking | Roberto Santos</title>
+  <meta name="description" content="An interactive walkthrough of Sentimo, a ledger API by Roberto Santos: idempotent transfers, CI/CD with security scanning, Kubernetes on AWS, Terraform, Ansible and Prometheus alerting." />
+  <meta name="author" content="Roberto Santos" />
+  <link rel="canonical" href="https://kronjuvel1.github.io/sentimo/" />
+
+  <!-- Link previews (LinkedIn, Slack, X) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Roberto Santos" />
+  <meta property="og:title" content="Sentimo: a ledger API built and run like core banking" />
+  <meta property="og:description" content="Click through how it works: transfers that never double-charge, a pipeline that scans and gates every release, and a cluster that heals itself." />
+  <meta property="og:url" content="https://kronjuvel1.github.io/sentimo/" />
+  <meta property="og:image" content="https://kronjuvel1.github.io/sentimo/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="627" />
+  <meta property="og:image:alt" content="Sentimo by Roberto Santos: a ledger API with CI/CD, Kubernetes, Terraform and monitoring." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://kronjuvel1.github.io/sentimo/og.png" />
+
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="fonts/ibm-plex-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/ibm-plex-sans-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <script>
+    // Apply a saved light/dark choice before first paint.
+    try { const m = localStorage.getItem("mode"); if (m === "light" || m === "dark") document.documentElement.dataset.mode = m; } catch {}
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a href="#main" class="skip btn">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap top-row">
+      <a href="#" class="brand" aria-label="Sentimo, back to top">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2"/></svg>
+        sentimo
+      </a>
+      <nav aria-label="Sections" class="nav">
+        <a href="#ledger">Ledger</a>
+        <a href="#pipeline">Pipeline</a>
+        <a href="#runtime">Runtime</a>
+        <a href="#ops">Operations</a>
+      </nav>
+      <div class="top-actions">
+        <button type="button" class="icon-btn" data-mode-toggle aria-label="Color mode: follows your device">
+          <svg class="i-auto" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg>
+          <svg class="i-light" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.6 1.6M14.4 14.4L16 16M4 16l1.6-1.6M14.4 5.6L16 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <svg class="i-dark" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 12.6A7 7 0 0 1 7.4 3.5a7 7 0 1 0 9.1 9.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </button>
+        <a class="btn btn-sm" href="https://github.com/kronjuvel1/sentimo" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero wrap">
+      <p class="byline">
+        <img src="media/roberto-santos.jpg" alt="" width="40" height="40" />
+        <span>A project by <a href="https://kronjuvel1.github.io" target="_blank" rel="noopener">Roberto Santos</a>, systems engineer moving into DevOps</span>
+      </p>
+      <h1>Sentimo</h1>
+      <p class="tagline">A ledger API that never moves money twice, and the platform that ships it safely.</p>
+      <p class="lede">The name is Filipino for <em>centavo</em>, the unit every amount is stored in. The app is deliberately small. The point is how it runs: every change is tested and scanned, production deploys need approval, and a bad release rolls itself back.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="#ledger">Try the ledger</a>
+        <a class="btn" href="#demo">Watch the demo (1:34)</a>
+        <a class="btn" href="https://github.com/kronjuvel1/sentimo" target="_blank" rel="noopener">View the code</a>
+      </div>
+
+      <div class="receipt" aria-label="What Sentimo shows, in short">
+        <div class="receipt-row">
+          <h2>What it is</h2>
+          <p>A Python and FastAPI service for bank accounts and money transfers, backed by PostgreSQL.</p>
+        </div>
+        <div class="receipt-row">
+          <h2>What I built around it</h2>
+          <p>A CI/CD pipeline with security scanning, Kubernetes on AWS, Terraform and Ansible for the server, and Prometheus alerts with an on-call runbook.</p>
+        </div>
+        <div class="receipt-row">
+          <h2>Why it's built this way</h2>
+          <p>It's how I work on core banking systems today: correctness first, releases without downtime, and a written procedure for every alert.</p>
+        </div>
+        <ul class="chips" aria-label="Technologies">
+          <li>Python</li><li>FastAPI</li><li>PostgreSQL</li><li>Docker</li><li>Kubernetes (k3s)</li><li>Kustomize</li><li>Terraform</li><li>AWS EC2</li><li>Ansible</li><li>GitHub Actions</li><li>Trivy</li><li>Prometheus</li><li>Grafana</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Demo video -->
+    <section id="demo" class="section wrap">
+      <h2 class="h2">Watch it run</h2>
+      <p class="sub">A 1:34 recording of the real stack: deploying, making transfers, retrying safely, a pod healing itself, the monitoring dashboard and the CI/CD pipeline.</p>
+      <figure class="video">
+        <video controls playsinline preload="metadata" poster="media/sentimo-demo-poster.jpg" aria-label="Sentimo demo video">
+          <source src="media/sentimo-demo.mp4" type="video/mp4" />
+        </video>
+      </figure>
+    </section>
+
+    <!-- Interactive ledger -->
+    <section id="ledger" class="section wrap">
+      <h2 class="h2">Try the ledger</h2>
+      <p class="sub">This runs in your browser and follows the same rules as Sentimo's code. Every transfer carries an <code>Idempotency-Key</code>, a unique ID for that one payment. If the same request arrives twice, say because a phone lost signal and retried, the money moves once.</p>
+
+      <div class="ledger" data-ledger>
+        <div class="accounts">
+          <div class="account" data-account="1">
+            <p class="acct-name">Ana <span class="acct-id">account 1</span></p>
+            <p class="amount" data-balance>₱1,000.00</p>
+            <p class="minor" data-minor>100000 centavos</p>
+          </div>
+          <div class="account" data-account="2">
+            <p class="acct-name">Ben <span class="acct-id">account 2</span></p>
+            <p class="amount" data-balance>₱500.00</p>
+            <p class="minor" data-minor>50000 centavos</p>
+          </div>
+        </div>
+
+        <form class="card controls" data-transfer-form>
+          <fieldset class="seg">
+            <legend>Direction</legend>
+            <label><input type="radio" name="dir" value="1-2" checked /><span>Ana pays Ben</span></label>
+            <label><input type="radio" name="dir" value="2-1" /><span>Ben pays Ana</span></label>
+          </fieldset>
+          <label class="field-row">Amount
+            <span class="money-input"><span aria-hidden="true">₱</span><input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="250.00" /></span>
+          </label>
+          <div class="field-row">
+            <span id="key-label">Idempotency-Key</span>
+            <span class="key-row">
+              <code class="key" data-key aria-labelledby="key-label"></code>
+              <button type="button" class="btn btn-sm" data-new-key>New key</button>
+            </span>
+          </div>
+          <button type="submit" class="btn btn-primary">Send transfer</button>
+          <div class="try">
+            <p>Try what goes wrong in real life:</p>
+            <button type="button" class="btn btn-sm" data-scenario="retry">Retry the last transfer</button>
+            <button type="button" class="btn btn-sm" data-scenario="reuse">Reuse its key for ₱1.00</button>
+            <button type="button" class="btn btn-sm" data-scenario="overdraw">Send more than the balance</button>
+            <button type="button" class="btn btn-sm btn-quiet" data-scenario="reset">Reset</button>
+          </div>
+        </form>
+
+        <div class="card log-card">
+          <p class="log-title">API calls <span class="muted">(newest first)</span></p>
+          <ol class="log" data-log aria-live="polite">
+            <li class="log-empty">Send a transfer to see the request and the response.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- Concurrency -->
+    <section id="locks" class="section wrap">
+      <h2 class="h2">Two transfers at the same moment</h2>
+      <p class="sub">Ana pays Ben while Ben pays Ana. Each transfer locks both account rows so nobody else can change them mid-payment. Lock them in the wrong order and the two transfers wait on each other forever. That's a deadlock.</p>
+
+      <div class="card locks" data-locks>
+        <fieldset class="seg">
+          <legend>How rows are locked</legend>
+          <label><input type="radio" name="lockmode" value="naive" /><span>In the order the request names them</span></label>
+          <label><input type="radio" name="lockmode" value="ordered" checked /><span>Lowest account ID first (Sentimo)</span></label>
+        </fieldset>
+        <div class="lock-state" aria-hidden="true">
+          <div class="row-lock" data-row="1"><span class="row-name">Ana's row</span><span class="holder" data-holder>free</span></div>
+          <div class="row-lock" data-row="2"><span class="row-name">Ben's row</span><span class="holder" data-holder>free</span></div>
+        </div>
+        <ol class="steps" data-steps aria-live="polite"></ol>
+        <div class="locks-foot">
+          <button type="button" class="btn btn-primary" data-play-locks>Play</button>
+          <pre class="snippet" aria-label="The code that prevents it"><code><span class="c"># app/sentimo/ledger.py</span>
+select(Account)
+  .where(Account.id.in_(sorted({from_id, to_id})))
+  .order_by(Account.id)      <span class="c"># lowest id first</span>
+  .with_for_update()         <span class="c"># row locks in PostgreSQL</span></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pipeline -->
+    <section id="pipeline" class="section wrap">
+      <h2 class="h2">From git push to production</h2>
+      <p class="sub">Every pull request runs the checks on the left. Only a clean, scanned image can be published, and production deploys wait for a person to approve them. Pick a scenario and run it.</p>
+
+      <div class="pipeline" data-pipeline>
+        <div class="card">
+          <fieldset class="seg seg-wrap">
+            <legend>Scenario</legend>
+            <label><input type="radio" name="scenario" value="pass" checked /><span>Everything passes</span></label>
+            <label><input type="radio" name="scenario" value="cve" /><span>A vulnerable dependency</span></label>
+            <label><input type="radio" name="scenario" value="broken" /><span>A broken release</span></label>
+          </fieldset>
+          <div class="stage-groups">
+            <div>
+              <p class="group-title">CI, on every pull request <span class="muted">ci.yml</span></p>
+              <ol class="stages" data-stages="ci"></ol>
+            </div>
+            <div>
+              <p class="group-title">Deploy to production <span class="muted">deploy.yml</span></p>
+              <ol class="stages" data-stages="cd"></ol>
+            </div>
+          </div>
+          <div class="pipe-actions">
+            <button type="button" class="btn btn-primary" data-run>Run the pipeline</button>
+            <button type="button" class="btn" data-approve hidden>Approve the deploy</button>
+            <p class="pipe-status" data-pipe-status role="status"></p>
+          </div>
+        </div>
+        <div class="terminal" aria-label="Pipeline output">
+          <div class="term-bar"><span></span><span></span><span></span><p>github actions</p></div>
+          <pre data-term><span class="t-dim">Pick a scenario and press Run the pipeline.</span></pre>
+        </div>
+      </div>
+      <p class="note">Simulated here so you can see each stage. The real workflows are <a href="https://github.com/kronjuvel1/sentimo/blob/main/.github/workflows/ci.yml" target="_blank" rel="noopener">ci.yml</a> and <a href="https://github.com/kronjuvel1/sentimo/blob/main/.github/workflows/deploy.yml" target="_blank" rel="noopener">deploy.yml</a>.</p>
+    </section>
+
+    <!-- Runtime -->
+    <section id="runtime" class="section wrap">
+      <h2 class="h2">What runs in production</h2>
+      <p class="sub">One small server on AWS, built by Terraform and hardened by Ansible, running Kubernetes (k3s). Crash a pod or send a traffic spike and watch the cluster keep every request served.</p>
+
+      <div class="runtime" data-runtime>
+        <div class="tier tier-aws">
+          <p class="tier-label">AWS ap-southeast-1 <span class="muted">Terraform</span></p>
+          <div class="tier tier-node">
+            <p class="tier-label">EC2 t3.micro, Amazon Linux 2023 <span class="muted">hardened with Ansible: SELinux, auditd, SSH lockdown, automatic patches</span></p>
+            <div class="tier tier-k8s">
+              <p class="tier-label">k3s, namespace sentimo <span class="muted">restricted Pod Security, default-deny network policies</span></p>
+              <div class="flow">
+                <div class="box">
+                  <p class="box-name">Traefik ingress</p>
+                  <p class="box-sub">routes only to pods that pass their readiness check</p>
+                </div>
+                <div class="arrow" aria-hidden="true"></div>
+                <div class="box box-pods">
+                  <p class="box-name">sentimo-api <span class="muted" data-hpa>autoscaler: 2 to 6 pods</span></p>
+                  <ul class="pods" data-pods aria-live="polite"></ul>
+                </div>
+                <div class="arrow" aria-hidden="true"></div>
+                <div class="box">
+                  <p class="box-name">PostgreSQL 16</p>
+                  <p class="box-sub">reachable only from the API pods, 2 GiB volume</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card runtime-side">
+          <dl class="stats">
+            <div><dt>Requests served</dt><dd data-served>0</dd></div>
+            <div><dt>Failed requests</dt><dd data-failed>0</dd></div>
+            <div><dt>Ready pods</dt><dd data-ready>2</dd></div>
+          </dl>
+          <div class="runtime-actions">
+            <button type="button" class="btn btn-primary" data-crash>Crash a pod</button>
+            <button type="button" class="btn" data-spike>Send a traffic spike</button>
+          </div>
+          <p class="runtime-msg" data-runtime-msg role="status">Traffic is flowing to two pods.</p>
+          <p class="note">Prometheus scrapes <code>/metrics</code> from every pod, and Grafana shows the dashboard.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Operations -->
+    <section id="ops" class="section wrap">
+      <h2 class="h2">When something breaks</h2>
+      <p class="sub">Four alerts cover the golden signals plus one business signal. Each links to a written procedure in the <a href="https://github.com/kronjuvel1/sentimo/blob/main/docs/runbook.md" target="_blank" rel="noopener">on-call runbook</a>.</p>
+      <blockquote class="rule">Protect correctness first, then availability. It is better to reject transfers than to move money wrongly.<cite>the runbook's first rule</cite></blockquote>
+      <div class="alerts">
+        <article class="alert-card">
+          <p class="alert-head"><code>SentimoDown</code><span class="sev sev-crit">critical</span></p>
+          <p class="cond">No API pod answers for 1 minute.</p>
+          <p class="first"><span>First step</span> Check pod status: crash loop, image pull error or out of memory. A recent deploy is the usual cause, so roll back.</p>
+        </article>
+        <article class="alert-card">
+          <p class="alert-head"><code>SentimoHighErrorRate</code><span class="sev sev-crit">critical</span></p>
+          <p class="cond">Over 5% of requests fail with a server error for 5 minutes.</p>
+          <p class="first"><span>First step</span> If it started right after a deploy, roll back first and investigate afterwards.</p>
+        </article>
+        <article class="alert-card">
+          <p class="alert-head"><code>SentimoSlowTransfers</code><span class="sev sev-warn">warning</span></p>
+          <p class="cond">The slowest 5% of transfers take over 500 ms for 10 minutes.</p>
+          <p class="first"><span>First step</span> Check traffic and autoscaling, then look for many transfers queuing on one busy account.</p>
+        </article>
+        <article class="alert-card">
+          <p class="alert-head"><code>SentimoTransferFailuresSpike</code><span class="sev sev-warn">warning</span></p>
+          <p class="cond">Over 30% of transfers are rejected for 10 minutes.</p>
+          <p class="first"><span>First step</span> Break it down by reason. Reused keys or bad requests point to a client bug; many overdraws could be fraud.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Security -->
+    <section id="security" class="section wrap">
+      <h2 class="h2">Locked down by default</h2>
+      <ul class="checks">
+        <li>Containers run as a non-root user, on a read-only filesystem, with every Linux capability dropped.</li>
+        <li>Network policies deny all traffic by default. Only the API can reach the database.</li>
+        <li>SSH and the Kubernetes API accept connections only from one allow-listed IP range.</li>
+        <li>The EC2 node requires IMDSv2 and encrypts its disk.</li>
+        <li>Every image is scanned with Trivy. A fixable high or critical vulnerability blocks the release.</li>
+        <li>No secrets in the repository. Dependabot keeps packages, images and actions up to date.</li>
+      </ul>
+    </section>
+
+    <!-- About -->
+    <section class="section wrap">
+      <div class="about">
+        <img src="media/roberto-santos.jpg" alt="Roberto Santos" width="160" height="160" loading="lazy" />
+        <div>
+          <h2 class="h2">Built by Roberto Santos</h2>
+          <p class="sub">I'm a systems engineer at Strategic Synergy in Makati, supporting core banking on IBM i, AIX and Red Hat Enterprise Linux. Sentimo is how I'm bringing that production discipline to DevOps and platform engineering. I'm open to DevOps, platform and site reliability roles.</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/kronjuvel1/sentimo" target="_blank" rel="noopener">View the code on GitHub</a>
+            <a class="btn" href="https://kronjuvel1.github.io" target="_blank" rel="noopener">See my portfolio</a>
+            <a class="btn" href="https://linkedin.com/in/roberto-santos1/" target="_blank" rel="noopener">Connect on LinkedIn</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p>The demos on this page are simulations that run in your browser. Nothing you enter is sent anywhere.</p>
+    <p>© 2026 Roberto Santos</p>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
