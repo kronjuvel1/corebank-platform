@@ -1,113 +1,114 @@
+<div align="center">
+
 # Sentimo
 
-A small core-banking ledger API, shipped the way a bank would run it in production. It is built, tested, scanned and deployed automatically to Kubernetes, with infrastructure as code, a hardened Linux host, monitoring, alerting and an on-call runbook.
+**A production-grade ledger service, built and operated like core banking infrastructure.**
 
-The application is deliberately small. **The platform around it is the point.**
+[![CI](https://github.com/kronjuvel1/sentimo/actions/workflows/ci.yml/badge.svg)](https://github.com/kronjuvel1/sentimo/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/kubernetes-k3s-326CE5?logo=kubernetes&logoColor=white)
+![Terraform](https://img.shields.io/badge/terraform-AWS-7B42BC?logo=terraform&logoColor=white)
+![Ansible](https://img.shields.io/badge/ansible-RHEL-EE0000?logo=ansible&logoColor=white)
 
-![CI](https://github.com/kronjuvel1/sentimo/actions/workflows/ci.yml/badge.svg)
+[Overview](#overview) · [Architecture](#architecture) · [Getting started](#getting-started) · [API](#api-reference) · [CI/CD](#cicd) · [Operations](#operations)
+
+</div>
+
+---
+
+## Overview
+
+Sentimo is a ledger API for accounts and transfers, together with the platform that builds, secures, deploys and monitors it. The name is Filipino for *centavo*, the unit every amount in the ledger is stored in.
+
+The service itself is intentionally compact; the engineering effort is in how it runs:
+
+- **Correct by design.** Integer minor-unit amounts, idempotent transfers, and ordered row locking for safe concurrent writes.
+- **Automated delivery.** Every change is linted, tested, scanned for vulnerabilities and deployed to a disposable Kubernetes cluster before it can ship.
+- **Hardened runtime.** Non-root containers, restricted Pod Security, default-deny network policies, and a CIS-style hardened RHEL-family host.
+- **Infrastructure as code.** AWS resources in Terraform, host configuration in Ansible, workloads in Kustomize.
+- **Observable and supportable.** Prometheus metrics, golden-signal alerts, a Grafana dashboard, structured logs, and an on-call runbook.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  dev[Developer] -->|git push / PR| gh[GitHub]
-  subgraph CI["GitHub Actions: ci.yml"]
-    t[Lint + unit tests] --> b[Docker build]
-    i[Terraform / K8s / Ansible / Dockerfile checks] --> b
-    b --> s[Trivy vulnerability scan]
-    s --> e[Deploy to throwaway kind cluster + load test]
-    s -->|main only| r[(GHCR image registry)]
+  dev[Developer] -->|pull request| gh[GitHub]
+  subgraph CI["GitHub Actions"]
+    t[Lint + tests] --> b[Container build]
+    i[IaC validation] --> b
+    b --> s[Trivy scan]
+    s --> e[Ephemeral kind cluster + load test]
+    s -->|main| r[(GHCR)]
   end
   gh --> CI
-  subgraph AWS["AWS free tier · ap-southeast-1"]
-    tf[Terraform] --> ec2[EC2 Amazon Linux 2023]
-    ans[Ansible: CIS-style hardening + k3s] --> ec2
-    subgraph k3s["k3s cluster · namespace sentimo"]
-      ing[Traefik ingress] --> api[sentimo-api pods\nHPA 2-6 · PDB · NetworkPolicy]
-      api --> pg[(Postgres StatefulSet)]
+  subgraph AWS["AWS · ap-southeast-1"]
+    tf[Terraform] --> ec2[EC2 · Amazon Linux 2023]
+    ans[Ansible hardening + k3s] --> ec2
+    subgraph k3s["k3s · namespace sentimo"]
+      ing[Traefik ingress] --> api[sentimo-api\nHPA · PDB · NetworkPolicy]
+      api --> pg[(PostgreSQL)]
     end
     ec2 --- k3s
   end
-  r -->|deploy.yml · manual approval · auto-rollback| k3s
-  prom[Prometheus + alert rules] -->|scrape /metrics| api
-  graf[Grafana dashboard] --> prom
+  r -->|approved deploy · auto-rollback| k3s
+  prom[Prometheus] -->|/metrics| api
+  graf[Grafana] --> prom
 ```
 
-## What this project demonstrates
+## Tech stack
 
-| Skill area | Where it lives |
+| Layer | Technology |
 | --- | --- |
-| Containers | `app/Dockerfile`: multi-stage build, non-root user, healthcheck, read-only root filesystem |
-| Kubernetes | `k8s/`: Kustomize base + overlays, probes, HPA, PodDisruptionBudget, zero-downtime rolling updates, restricted Pod Security, default-deny NetworkPolicies |
-| CI/CD | `.github/workflows/`: lint, test with coverage gate, IaC validation, image scan, ephemeral-cluster e2e test, gated production deploy with automatic rollback |
-| Infrastructure as code | `infra/terraform/`: EC2, security groups locked to your IP, IMDSv2, encrypted disk, budget alarm |
-| Configuration management | `infra/ansible/`: RHEL-family hardening (SSH, sysctl, auditd, SELinux, automatic security patches) and k3s install |
-| Observability | `monitoring/`: Prometheus metrics, golden-signal alerts, Grafana dashboard, structured JSON logs |
-| Reliability / SRE | `docs/runbook.md`: one runbook entry per alert, rollback procedure, postmortem habit |
-| Domain correctness | Idempotent transfers, integer money, deadlock-free row locking. These are the problems core-banking systems care about. |
+| Application | Python 3.12, FastAPI, SQLAlchemy 2.0, PostgreSQL 16 |
+| Containers | Docker multi-stage build on python:3.12-slim, non-root (UID 10001) |
+| Orchestration | Kubernetes (k3s, k3d, kind), Kustomize, Traefik |
+| Infrastructure | Terraform (AWS EC2, security groups, budgets) |
+| Configuration | Ansible (SSH, sysctl, auditd, SELinux, automatic patching, k3s) |
+| CI/CD | GitHub Actions, GHCR, Trivy, hadolint, kubeconform, Dependabot |
+| Observability | Prometheus, alerting rules, Grafana, JSON structured logging |
 
-## Run it
+## Getting started
 
-You can stop at any level. Each one works on its own.
+Three deployment targets are supported. Each one is self-contained.
 
-### Level 1: Docker Compose (about 5 minutes)
+### 1. Local stack — Docker Compose
 
-Requires Docker.
+**Requires:** Docker
 
 ```bash
-make up      # API, Postgres, Prometheus, Grafana
-make load    # 2 minutes of realistic traffic
+make up      # API, PostgreSQL, Prometheus, Grafana
+make load    # generate two minutes of traffic
+make down    # stop the stack
 ```
 
-- API docs: http://localhost:8000/docs
-- Prometheus: http://localhost:9090 (Status → Rules shows the alerts)
-- Grafana: http://localhost:3000 → *Sentimo - Service Overview*
+| Service | URL |
+| --- | --- |
+| API (OpenAPI docs) | http://localhost:8000/docs |
+| Prometheus | http://localhost:9090 |
+| Grafana | http://localhost:3000 — *Sentimo · Service Overview* |
 
-Try the API:
+### 2. Local Kubernetes — k3d
 
-```bash
-curl -s -X POST localhost:8000/accounts -H 'Content-Type: application/json' \
-  -d '{"owner_name":"Ana","initial_deposit_minor":100000}'
-curl -s -X POST localhost:8000/accounts -H 'Content-Type: application/json' \
-  -d '{"owner_name":"Ben"}'
-# Send the same request twice: the second call returns the original transfer, not a double charge.
-for i in 1 2; do
-  curl -s -X POST localhost:8000/transfers -H 'Content-Type: application/json' \
-    -H 'Idempotency-Key: demo-transfer-0001' \
-    -d '{"from_account_id":1,"to_account_id":2,"amount_minor":2500}'; echo
-done
-```
-
-### Level 2: Kubernetes on your laptop (about 10 minutes)
-
-Requires Docker, [k3d](https://k3d.io) and kubectl.
+**Requires:** Docker, [k3d](https://k3d.io), kubectl
 
 ```bash
-make k8s-up     # 2-node cluster, builds the image, deploys, runs a smoke test
+make k8s-up       # create a 2-node cluster, build, deploy and smoke-test
 kubectl -n sentimo get pods,hpa,pdb,networkpolicy
-open http://sentimo.localhost:8080/docs
-make k8s-down
+make k8s-down     # delete the cluster
 ```
 
-Things worth showing in an interview:
+The API is served at http://sentimo.localhost:8080/docs.
+
+### 3. Cloud — AWS
+
+**Requires:** AWS account and CLI, Terraform ≥ 1.6, Ansible, an SSH key pair
 
 ```bash
-# Zero-downtime rollout: watch new pods become Ready before old ones stop
-kubectl -n sentimo rollout restart deployment/sentimo-api
-kubectl -n sentimo get pods -w
+cp infra/terraform/terraform.tfvars.example infra/terraform/terraform.tfvars
+# set admin_cidr to your public IP, optionally budget_alert_email
 
-# Self-healing: delete a pod and watch the Deployment replace it
-kubectl -n sentimo delete pod -l app.kubernetes.io/name=sentimo-api --wait=false
-```
-
-### Level 3: AWS free tier (about 20 minutes, and remember to destroy)
-
-Requires an AWS account, the AWS CLI, Terraform ≥ 1.6, Ansible, and an SSH key.
-
-```bash
-cp infra/terraform/terraform.tfvars.example infra/terraform/terraform.tfvars   # set admin_cidr to your IP
-make infra-apply     # EC2 node + security group + budget alert
-make bootstrap       # Ansible: harden the OS, install k3s, fetch kubeconfig
+make infra-apply   # provision the EC2 node, security group and budget alert
+make bootstrap     # harden the host, install k3s, fetch the kubeconfig
 
 export KUBECONFIG=$PWD/infra/ansible/kubeconfig
 PW=$(openssl rand -base64 24)
@@ -117,60 +118,124 @@ kubectl -n sentimo create secret generic sentimo-db \
   --from-literal=DATABASE_URL="postgresql+psycopg://sentimo:$PW@postgres:5432/sentimo"
 kubectl apply -k k8s/overlays/prod
 
-make infra-destroy   # when you're done
+make infra-destroy # tear everything down
 ```
 
-> **Cost:** a `t3.micro` with 20 GB gp3 storage fits the AWS free tier for new accounts. Check your account's free-tier terms, because they changed for accounts created after July 2025. Public IPv4 addresses may also be billed. Set `budget_alert_email` so AWS emails you before you spend money, and run `make infra-destroy` after each demo.
+> [!NOTE]
+> The default `t3.micro` instance with a 20 GB gp3 volume is sized for the AWS free tier. Free-tier terms vary by account, and public IPv4 addresses may be billed. Setting `budget_alert_email` enables a monthly cost alert.
 
-## CI/CD pipeline
+### Development
 
-**`ci.yml`** runs on every pull request and every push to `main`:
-
-1. **Lint and test:** ruff, then pytest with an 80% coverage gate.
-2. **IaC checks:** hadolint, `terraform validate`, kubeconform against Kubernetes 1.31, `ansible-playbook --syntax-check`.
-3. **Build and scan:** Docker build, then Trivy fails the build on fixable HIGH/CRITICAL CVEs. Results go to the GitHub Security tab.
-4. **End-to-end test:** create a throwaway kind cluster, deploy, run the load generator, and assert metrics.
-5. **Publish** (main only): push to GHCR tagged with the git SHA and `latest`.
-
-**`deploy.yml`** deploys a chosen SHA to the AWS cluster. It runs manually, behind a `production` environment approval. It waits for the rollout, runs a smoke test that checks the running version matches the requested SHA, and **automatically rolls back** if anything fails.
-
-Before you use it, add a `production` environment in repo settings, add the `KUBECONFIG_B64` secret (`base64 -w0 infra/ansible/kubeconfig`), and make the GHCR package public, or add an image pull secret.
-
-## Design decisions (the "why" an interviewer will ask about)
-
-- **Money is an integer number of centavos.** Floats can't represent 0.10 exactly, and rounding errors in a ledger are bugs.
-- **Idempotency-Key on transfers.** Networks time out and clients retry. The same key always returns the original result, so a retry never moves money twice. Reusing a key with a different body returns `409`.
-- **Rows are locked in ascending id order.** Transfers A→B and B→A running at the same time could otherwise deadlock.
-- **Liveness and readiness are different checks.** `/healthz` asks whether the process is alive (restart it if not). `/readyz` asks whether it can reach the database (stop routing traffic if not). Mixing them up causes restart storms during a database outage.
-- **One process per container.** Scale with replicas, not workers. This also keeps Prometheus counters accurate.
-- **Metrics use route templates (`/accounts/{account_id}`), not raw paths.** Raw paths would create one time series per account and overload Prometheus.
-- **Secrets stay out of Git.** The dev overlay uses throwaway credentials. Prod expects the Secret to be created on the cluster. The next step would be Sealed Secrets or External Secrets with AWS Secrets Manager.
-- **Security groups only open SSH and the kube-API to your IP.** Only port 80 is public. EC2 requires IMDSv2 and the disk is encrypted.
-
-## Roadmap (good next steps to keep learning)
-
-- [ ] **GitOps:** replace `deploy.yml` with Argo CD watching `k8s/overlays/prod`
-- [ ] **Secrets:** External Secrets Operator + AWS Secrets Manager
-- [ ] **Migrations:** Alembic, run as a Kubernetes Job before each rollout
-- [ ] **TLS:** cert-manager + Let's Encrypt on a real domain
-- [ ] **Logs:** Loki + Promtail, so logs and metrics share one Grafana
-- [ ] **Policy as code:** Kyverno to block privileged pods and `:latest` images
-- [ ] **Supply chain:** sign images with cosign, generate an SBOM, pin actions to commit SHAs
-- [ ] **Managed Kubernetes:** a Terraform module for EKS or AKS (cost money, so destroy after use)
-- [ ] **Chaos test:** kill the Postgres pod during load and write the postmortem
-
-## Repository layout
-
-```
-app/                    FastAPI ledger service, tests, Dockerfile
-k8s/base, k8s/overlays  Kustomize manifests (dev = k3d/kind, prod = AWS k3s)
-infra/terraform         AWS node, security group, budget
-infra/ansible           RHEL hardening + k3s roles
-monitoring/             Prometheus config + alerts, Grafana dashboard
-scripts/                k3d helpers, load generator
-docs/runbook.md         On-call runbook
-.github/workflows       CI and deploy pipelines
+```bash
+make venv    # create a virtualenv with dev dependencies
+make lint    # ruff lint and format check
+make test    # pytest with coverage
+make run     # run the API on SQLite with hot reload
 ```
 
-Built by **Roberto Santos**, Systems Engineer (IBM Power, IBM i, AIX, RHEL) moving into DevOps.
-[LinkedIn](https://linkedin.com/in/roberto-santos1/)
+Run `make help` to list every target.
+
+## API reference
+
+All amounts are integers in minor units (centavos). Interactive documentation is available at `/docs`.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `POST` | `/accounts` | Open an account with an optional initial deposit |
+| `GET` | `/accounts/{account_id}` | Retrieve an account and its balance |
+| `GET` | `/accounts/{account_id}/transfers` | List transfers for an account |
+| `POST` | `/transfers` | Move funds between accounts (requires `Idempotency-Key`) |
+| `GET` | `/healthz` | Liveness probe |
+| `GET` | `/readyz` | Readiness probe (checks database connectivity) |
+| `GET` | `/version` | Running build version |
+| `GET` | `/metrics` | Prometheus metrics |
+
+**Example**
+
+```bash
+curl -s -X POST localhost:8000/accounts -H 'Content-Type: application/json' \
+  -d '{"owner_name":"Ana","initial_deposit_minor":100000}'
+
+curl -s -X POST localhost:8000/transfers -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: 7f3c2a1e-0001' \
+  -d '{"from_account_id":1,"to_account_id":2,"amount_minor":2500}'
+```
+
+Retrying a transfer with the same `Idempotency-Key` returns the original result without moving funds again. Reusing a key with a different payload returns `409 Conflict`.
+
+| Status | Meaning |
+| --- | --- |
+| `201` | Transfer created |
+| `200` | Idempotent replay of an existing transfer |
+| `404` | Account not found |
+| `409` | Idempotency key reused with a different request |
+| `422` | Invalid transfer or insufficient funds |
+
+## CI/CD
+
+**Continuous integration** (`.github/workflows/ci.yml`) runs on every pull request and push to `main`:
+
+| Stage | Checks |
+| --- | --- |
+| Test | ruff lint and format, pytest with an 80% coverage gate |
+| IaC | hadolint, `terraform validate`, kubeconform (Kubernetes 1.31), Ansible syntax check |
+| Build | Container build, Trivy scan failing on fixable HIGH/CRITICAL CVEs, SARIF upload to GitHub Security |
+| End-to-end | Deploy to an ephemeral kind cluster, run load, verify metrics |
+| Publish | Push to GHCR tagged with the commit SHA and `latest` (`main` only) |
+
+**Continuous delivery** (`.github/workflows/deploy.yml`) promotes a specific image SHA to the AWS cluster behind a `production` environment approval. It waits for the rollout, verifies the running version, and rolls back automatically on failure.
+
+<details>
+<summary>Deployment prerequisites</summary>
+
+1. Create a `production` environment under repository settings, with required reviewers.
+2. Add the `KUBECONFIG_B64` secret: `base64 -w0 infra/ansible/kubeconfig`.
+3. Make the GHCR package public, or configure an image pull secret.
+
+</details>
+
+## Operations
+
+**Monitoring.** The API exports request rate, error rate and latency by route template, along with transfer outcomes and volume. The Grafana dashboard is provisioned automatically.
+
+**Alerting.** Prometheus rules in `monitoring/prometheus/alerts.yml`:
+
+| Alert | Severity | Condition |
+| --- | --- | --- |
+| `SentimoDown` | critical | API target unreachable for 1 minute |
+| `SentimoHighErrorRate` | critical | More than 5% of requests return 5xx for 5 minutes |
+| `SentimoSlowTransfers` | warning | p95 transfer latency above 500 ms for 10 minutes |
+| `SentimoTransferFailuresSpike` | warning | More than 30% of transfers rejected for 10 minutes |
+
+**Runbook.** Each alert has a diagnosis and remediation procedure in [`docs/runbook.md`](docs/runbook.md).
+
+**Security.**
+
+- Containers run as non-root with a read-only root filesystem and all capabilities dropped.
+- The namespace enforces the `restricted` Pod Security Standard; network policies default to deny.
+- SSH and the Kubernetes API are reachable only from an allow-listed admin CIDR.
+- EC2 enforces IMDSv2 and encrypts its root volume.
+- No secrets are committed; production credentials are created on the cluster.
+- Dependabot keeps Python packages, base images, Actions and Terraform providers up to date.
+
+## Project structure
+
+```
+.
+├── app/                  FastAPI service, tests, Dockerfile
+├── k8s/
+│   ├── base/             Namespace, API, PostgreSQL, network policies
+│   └── overlays/         dev (k3d/kind) and prod (AWS) configuration
+├── infra/
+│   ├── terraform/        AWS node, security group, budget
+│   └── ansible/          Host hardening and k3s roles
+├── monitoring/           Prometheus config and alerts, Grafana dashboards
+├── scripts/              k3d helpers and load generator
+├── docs/runbook.md       On-call runbook
+└── .github/              CI, deploy workflows and Dependabot
+```
+
+## Author
+
+**Roberto Santos** · Systems Engineer, IBM Power / IBM i / AIX / RHEL
+[LinkedIn](https://linkedin.com/in/roberto-santos1/) · [Portfolio](https://kronjuvel1.github.io)
