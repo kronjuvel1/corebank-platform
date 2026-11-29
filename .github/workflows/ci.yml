@@ -1,0 +1,186 @@
+# Continuous integration: every pull request and every push to main runs
+#   lint + test -> IaC checks -> build + vulnerability scan -> deploy to a throwaway
+#   Kubernetes cluster (kind) and run a smoke/load test.
+# Pushes to main also publish the image to GitHub Container Registry (GHCR).
+#
+# Supply-chain hardening tip: once this works, pin every third-party action to a full
+# commit SHA (e.g. actions/checkout@<40-char-sha> # v4) and let Dependabot bump them.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/corebank-api
+
+jobs:
+  test:
+    name: Lint and unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: app/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Test with coverage
+        run: pytest --cov=corebank --cov-report=term-missing --cov-fail-under=80
+
+  iac:
+    name: Infrastructure-as-code checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lint Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: app/Dockerfile
+          failure-threshold: error
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - name: Terraform fmt and validate
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Validate Kubernetes manifests
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          for overlay in k8s/overlays/*/; do
+            echo "== $overlay"
+            kubectl kustomize "$overlay" | ./kubeconform -strict -summary -kubernetes-version 1.31.0
+          done
+
+      - name: Ansible syntax check
+        working-directory: infra/ansible
+        run: |
+          pipx install --include-deps ansible-core
+          ansible-galaxy collection install -r requirements.yml
+          printf '[k3s]\nlocalhost ansible_connection=local public_ip=127.0.0.1\n' > inventory.ini
+          ansible-playbook --syntax-check site.yml
+
+  build:
+    name: Build, scan and publish image
+    needs: [test, iac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write          # push to GHCR
+      security-events: write   # upload scan results to the Security tab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: app
+          load: true
+          tags: corebank-api:ci
+          build-args: APP_VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan image for vulnerabilities (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: corebank-api:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      - name: Generate SARIF report for GitHub Security
+        if: always()
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: corebank-api:ci
+          format: sarif
+          output: trivy.sarif
+          skip-setup-trivy: true
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always() && github.event_name == 'push'
+        with:
+          sarif_file: trivy.sarif
+
+      - name: Save image for the e2e job
+        run: docker save corebank-api:ci -o /tmp/corebank-api.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image
+          path: /tmp/corebank-api.tar
+          retention-days: 1
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: "Push image (tags: git SHA and latest)"
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          for tag in "${GITHUB_SHA}" latest; do
+            docker tag corebank-api:ci "${IMAGE_NAME}:${tag}"
+            docker push "${IMAGE_NAME}:${tag}"
+          done
+
+  e2e:
+    name: Deploy to ephemeral cluster and smoke test
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: image
+          path: /tmp
+      - name: Create kind cluster
+        uses: helm/kind-action@v1.10.0
+        with:
+          cluster_name: corebank-ci
+      - name: Load image into the cluster
+        run: |
+          docker load -i /tmp/corebank-api.tar
+          docker tag corebank-api:ci corebank-api:dev
+          kind load docker-image corebank-api:dev --name corebank-ci
+      - name: Deploy dev overlay
+        run: |
+          kubectl apply -k k8s/overlays/dev
+          kubectl -n corebank rollout status statefulset/postgres --timeout=180s
+          kubectl -n corebank rollout status deployment/corebank-api --timeout=180s
+      - name: Smoke and load test
+        run: |
+          kubectl -n corebank port-forward svc/corebank-api 8000:80 >/tmp/pf.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS localhost:8000/readyz && break; sleep 2; done
+          python3 scripts/loadgen.py --url http://localhost:8000 --seconds 20 --accounts 10
+          curl -fsS localhost:8000/metrics | grep 'corebank_transfers_total{outcome="success"}'
+      - name: Dump cluster state on failure
+        if: failure()
+        run: |
+          kubectl -n corebank get all,events -o wide
+          kubectl -n corebank logs -l app.kubernetes.io/name=corebank-api --tail=200

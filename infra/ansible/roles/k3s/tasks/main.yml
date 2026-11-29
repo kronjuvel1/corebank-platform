@@ -1,0 +1,43 @@
+- name: Check whether k3s is already installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: k3s_binary
+
+- name: Download the k3s installer
+  ansible.builtin.get_url:
+    url: https://get.k3s.io
+    dest: /tmp/k3s-install.sh
+    mode: "0700"
+  when: not k3s_binary.stat.exists
+
+- name: Install k3s (single server, Traefik ingress, kube-API TLS valid for the public IP)
+  ansible.builtin.command: /tmp/k3s-install.sh
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+    # Install the k3s SELinux policy only where SELinux is enforcing (RHEL/Rocky/Alma).
+    # Amazon Linux 2023 ships SELinux in permissive mode and has no k3s-selinux package.
+    INSTALL_K3S_SKIP_SELINUX_RPM: "{{ 'false' if ansible_selinux.mode | default('') == 'enforcing' else 'true' }}"
+    INSTALL_K3S_EXEC: >-
+      server
+      --write-kubeconfig-mode 0600
+      --tls-san {{ public_ip }}
+      --secrets-encryption
+  when: not k3s_binary.stat.exists
+  changed_when: true
+
+- name: Wait for the node to be Ready
+  ansible.builtin.command: /usr/local/bin/k3s kubectl wait --for=condition=Ready node --all --timeout=180s
+  changed_when: false
+
+- name: Read the cluster kubeconfig
+  ansible.builtin.slurp:
+    src: /etc/rancher/k3s/k3s.yaml
+  register: kubeconfig_raw
+
+- name: Save kubeconfig locally, pointed at the public IP
+  ansible.builtin.copy:
+    dest: "{{ k3s_kubeconfig_local }}"
+    mode: "0600"
+    content: "{{ kubeconfig_raw.content | b64decode | replace('127.0.0.1', public_ip) }}"
+  delegate_to: localhost
+  become: false

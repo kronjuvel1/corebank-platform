@@ -1,0 +1,103 @@
+# Baseline hardening loosely mapped to CIS RHEL benchmark controls.
+- name: Apply all security updates
+  ansible.builtin.dnf:
+    name: "*"
+    state: latest
+    security: true
+    update_only: true
+
+- name: Install baseline packages
+  ansible.builtin.dnf:
+    name: "{{ hardening_packages }}"
+    state: present
+
+- name: Enable automatic security updates
+  ansible.builtin.lineinfile:
+    path: /etc/dnf/automatic.conf
+    regexp: "^{{ item.key }}\\s*="
+    line: "{{ item.key }} = {{ item.value }}"
+  loop:
+    - { key: upgrade_type, value: security }
+    - { key: apply_updates, value: "yes" }
+
+- name: Start hardening services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - auditd
+    - chronyd
+    - dnf-automatic.timer
+
+- name: Refuse to run on a host with SELinux disabled
+  # Never "fix" problems by disabling SELinux. k3s ships k3s-selinux for enforcing hosts.
+  ansible.builtin.assert:
+    that: ansible_selinux.status == "enabled"
+    fail_msg: SELinux is disabled on this host - re-enable it before bootstrapping.
+
+- name: Harden SSH daemon
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-corebank-hardening.conf
+    mode: "0600"
+    content: |
+      # Managed by Ansible
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitEmptyPasswords no
+      X11Forwarding no
+      MaxAuthTries 3
+      ClientAliveInterval 300
+      ClientAliveCountMax 2
+      LoginGraceTime 30
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Restart sshd
+
+- name: Apply kernel hardening parameters
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-corebank.conf
+    reload: true
+  loop: "{{ hardening_sysctl | dict2items }}"
+
+- name: Record login and privilege events
+  ansible.builtin.copy:
+    dest: /etc/audit/rules.d/50-corebank.rules
+    mode: "0600"
+    content: |
+      -w /etc/passwd -p wa -k identity
+      -w /etc/shadow -p wa -k identity
+      -w /etc/sudoers -p wa -k privilege
+      -w /etc/sudoers.d/ -p wa -k privilege
+      -w /etc/ssh/sshd_config -p wa -k sshd
+      -w /var/log/lastlog -p wa -k logins
+  notify: Reload audit rules
+
+- name: Check for an existing swap file
+  ansible.builtin.stat:
+    path: /swapfile
+  register: swapfile
+
+- name: Create swap file
+  ansible.builtin.command: "dd if=/dev/zero of=/swapfile bs=1M count={{ hardening_swap_mb }}"
+  when: hardening_swap_mb | int > 0 and not swapfile.stat.exists
+  changed_when: true
+
+- name: Format and enable swap
+  ansible.builtin.shell: |
+    chmod 600 /swapfile
+    mkswap /swapfile
+    swapon /swapfile
+  when: hardening_swap_mb | int > 0 and not swapfile.stat.exists
+  changed_when: true
+
+- name: Persist swap across reboots
+  ansible.posix.mount:
+    src: /swapfile
+    path: none
+    fstype: swap
+    opts: sw
+    state: present
+  when: hardening_swap_mb | int > 0

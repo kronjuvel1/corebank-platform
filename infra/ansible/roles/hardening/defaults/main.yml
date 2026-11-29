@@ -1,0 +1,20 @@
+hardening_swap_mb: 2048          # t3.micro has 1 GiB RAM; swap keeps k3s + Postgres stable
+hardening_ssh_port: 22
+hardening_packages:
+  - audit
+  - chrony
+  - dnf-automatic
+  - tar
+hardening_sysctl:
+  net.ipv4.conf.all.accept_redirects: 0
+  net.ipv4.conf.default.accept_redirects: 0
+  net.ipv4.conf.all.send_redirects: 0
+  net.ipv4.conf.all.accept_source_route: 0
+  net.ipv4.conf.all.log_martians: 1
+  net.ipv4.icmp_echo_ignore_broadcasts: 1
+  net.ipv4.tcp_syncookies: 1
+  kernel.kptr_restrict: 2
+  kernel.dmesg_restrict: 1
+  fs.suid_dumpable: 0
+  # Required by Kubernetes networking:
+  net.ipv4.ip_forward: 1

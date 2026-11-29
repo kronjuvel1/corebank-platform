@@ -1,0 +1,9 @@
+# Harden a RHEL-family host, then install a single-node k3s cluster on it.
+#   ansible-playbook site.yml
+# Works on RHEL 8/9, Rocky, AlmaLinux and Amazon Linux 2023.
+- name: Harden and bootstrap the CoreBank node
+  hosts: k3s
+  become: true
+  roles:
+    - hardening
+    - k3s

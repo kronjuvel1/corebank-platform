@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: corebank
+    folder: CoreBank
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

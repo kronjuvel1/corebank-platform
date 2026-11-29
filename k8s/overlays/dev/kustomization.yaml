@@ -1,0 +1,35 @@
+# Local k3d cluster. Image is built locally and imported with `k3d image import`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: corebank
+resources:
+  - ../../base
+
+images:
+  - name: ghcr.io/your_github_user/corebank-api
+    newName: corebank-api
+    newTag: dev
+
+# Dev-only credentials. Never commit real secrets: the prod overlay expects the
+# Secret to come from outside Git (Sealed Secrets, External Secrets, or a CI step).
+secretGenerator:
+  - name: corebank-db
+    literals:
+      - POSTGRES_PASSWORD=corebank-dev-only
+      - DATABASE_URL=postgresql+psycopg://corebank:corebank-dev-only@postgres:5432/corebank
+
+configMapGenerator:
+  - name: corebank-api
+    behavior: merge
+    literals:
+      - APP_ENV=dev
+      - LOG_LEVEL=DEBUG
+
+patches:
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: corebank-api
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1

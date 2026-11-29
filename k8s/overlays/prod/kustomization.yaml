@@ -1,0 +1,33 @@
+# Cloud (k3s on EC2) or any real cluster. The CI pipeline sets the image tag:
+#   cd k8s/overlays/prod && kustomize edit set image ghcr.io/your_github_user/corebank-api=ghcr.io/<you>/corebank-api:<git-sha>
+#
+# The `corebank-db` Secret is NOT in Git. Create it once on the cluster, e.g.:
+#   kubectl -n corebank create secret generic corebank-db \
+#     --from-literal=POSTGRES_PASSWORD="$PW" \
+#     --from-literal=DATABASE_URL="postgresql+psycopg://corebank:$PW@postgres:5432/corebank"
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: corebank
+resources:
+  - ../../base
+
+images:
+  - name: ghcr.io/your_github_user/corebank-api
+    newTag: latest
+
+configMapGenerator:
+  - name: corebank-api
+    behavior: merge
+    literals:
+      - APP_ENV=prod
+      - LOG_LEVEL=INFO
+
+patches:
+  - target:
+      kind: Ingress
+      name: corebank-api
+    patch: |-
+      # No DNS name for the showcase: answer on the node's public IP.
+      # Add your domain + cert-manager TLS here when you have one.
+      - op: remove
+        path: /spec/rules/0/host
