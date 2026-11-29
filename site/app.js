@@ -2,29 +2,60 @@
 "use strict";
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Files next to this script (the page itself may be served from another host).
+const asset = (path) => new URL(path, (document.currentScript && document.currentScript.src) || location.href).href;
 const sleep = (ms) => new Promise((r) => setTimeout(r, reduceMotion ? Math.min(ms, 60) : ms));
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-/* ---------------------------------------------------------------- color mode */
-(() => {
-  const btn = $("[data-mode-toggle]");
-  const order = [undefined, "light", "dark"]; // follow device, then light, then dark
-  const label = { undefined: "Color mode: follows your device", light: "Color mode: light", dark: "Color mode: dark" };
-  const set = (m) => {
-    if (m) document.documentElement.dataset.mode = m;
-    else delete document.documentElement.dataset.mode;
-    btn.setAttribute("aria-label", label[m]);
-    btn.title = label[m];
-    try { m ? localStorage.setItem("mode", m) : localStorage.removeItem("mode"); } catch {}
-  };
-  set(document.documentElement.dataset.mode);
+/* ---------------------------------------------------------------- sound
+   Optional chiptune-style blips made with the Web Audio API. Off until the visitor turns them on. */
+const sfx = (() => {
+  const btn = $("[data-sound]");
+  let ctx = null;
+  let on = false;
+  try { on = localStorage.getItem("sound") === "on"; } catch {}
+  const show = () => btn.setAttribute("aria-pressed", String(on));
+  show();
   btn.addEventListener("click", () => {
-    const i = order.indexOf(document.documentElement.dataset.mode);
-    set(order[(i + 1) % order.length]);
+    on = !on;
+    show();
+    try { localStorage.setItem("sound", on ? "on" : "off"); } catch {}
+    if (on) play("coin");
   });
+  // Each sound is a short list of [frequency Hz, duration s] notes.
+  const SOUNDS = {
+    coin: [[784, 0.06], [1175, 0.12]],
+    replay: [[659, 0.07], [659, 0.07]],
+    error: [[196, 0.12], [147, 0.18]],
+    clear: [[523, 0.08], [659, 0.08], [784, 0.08], [1047, 0.2]],
+    warn: [[440, 0.1], [349, 0.1], [440, 0.16]],
+    crash: [[220, 0.06], [110, 0.14]],
+  };
+  function play(name) {
+    if (!on) return;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      let t = ctx.currentTime;
+      for (const [freq, dur] of SOUNDS[name]) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "square";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.06, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + dur);
+        t += dur;
+      }
+    } catch {}
+  }
+  return { play };
 })();
+
+const bump = (el) => { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); };
 
 /* ---------------------------------------------------------------- ledger
    Mirrors app/sentimo/ledger.py: integer centavos, Idempotency-Key replay (200),
@@ -37,6 +68,32 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
   const peso = (minor) => "₱" + (minor / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   let accounts, byKey, nextId, key, last;
+  const hud = { moved: $("[data-hud-moved]"), count: $("[data-hud-count]"), replays: $("[data-hud-replays]"), coins: $("[data-coins]") };
+  let score;
+  const drawHud = () => {
+    hud.moved.textContent = peso(score.moved);
+    hud.count.textContent = score.count;
+    hud.replays.textContent = score.replays;
+    hud.coins.textContent = String(score.count).padStart(2, "0");
+  };
+  const card = (id) => $(`[data-account="${id}"]`, root);
+  const toast = (id, text, bad = false) => {
+    const t = document.createElement("span");
+    t.className = "toast" + (bad ? " bad" : "");
+    t.textContent = text;
+    card(id).append(t);
+    setTimeout(() => t.remove(), 1900);
+  };
+  const shake = (id) => { const c = card(id); c.classList.remove("shake"); void c.offsetWidth; c.classList.add("shake"); };
+  const popCoin = (id) => {
+    if (reduceMotion) return;
+    const img = document.createElement("img");
+    img.src = asset("coin.svg");
+    img.alt = "";
+    img.className = "pop-coin coin";
+    card(id).append(img);
+    setTimeout(() => img.remove(), 950);
+  };
   const newKey = () => "tx-" + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(16).slice(2) + Date.now().toString(16)).slice(0, 18);
   const setKey = (k) => { key = k; keyEl.textContent = k; };
 
@@ -45,6 +102,8 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
     byKey = new Map();
     nextId = 1;
     last = null;
+    score = { moved: 0, count: 0, replays: 0 };
+    drawHud();
     setKey(newKey());
     render();
     log.innerHTML = `<li class="log-empty">Send a transfer to see the request and the response.</li>`;
@@ -111,6 +170,22 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
     if (res.moved) {
       last = { k, from, to, amount };
       render({ [from]: -amount, [to]: amount });
+      score.moved += amount;
+      score.count++;
+      drawHud();
+      bump(hud.moved); bump(hud.coins.parentElement);
+      popCoin(to);
+      sfx.play("coin");
+    } else if (res.status === 200) {
+      score.replays++;
+      drawHud();
+      bump(hud.replays);
+      toast(to, "NO DOUBLE CHARGE");
+      sfx.play("replay");
+    } else {
+      shake(from);
+      toast(from, res.status === 409 ? "KEY CONFLICT" : "BLOCKED", true);
+      sfx.play("error");
     }
     return res;
   }
@@ -222,6 +297,15 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
   const runBtn = $("[data-run]", root);
   const approveBtn = $("[data-approve]", root);
   const status = $("[data-pipe-status]", root);
+  const banner = $("[data-banner]", root);
+  const showBanner = (text, cls = "") => {
+    banner.hidden = true;
+    void banner.offsetWidth;
+    banner.textContent = text;
+    banner.className = "banner " + cls;
+    banner.hidden = false;
+    setTimeout(() => (banner.hidden = true), 2900);
+  };
 
   const sha = "4f2c9a1";
   const STAGES = {
@@ -298,6 +382,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
     $$("input[name=scenario]", root).forEach((r) => (r.disabled = true));
     const scenario = $("input[name=scenario]:checked", root).value;
     term.innerHTML = "";
+    banner.hidden = true;
     say("");
     Object.keys(stageEl).forEach((id) => setStage(id, "", "queued"));
 
@@ -319,6 +404,8 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
     if (stopped) {
       for (const [id] of [...STAGES.ci, ...STAGES.cd]) if (stageEl[id].classList.length === 1) setStage(id, "skipped", "skipped");
       say("Blocked before publishing. Production never saw the vulnerable image.", "bad");
+      showBanner("BLOCKED!", "bad");
+      sfx.play("error");
       return finish();
     }
 
@@ -348,12 +435,16 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
       await print(OUT.rollback);
       setStage("rollback", "rollback-ran", "rolled back");
       say("The release failed its smoke test and rolled itself back.", "warn");
+      showBanner("SAVED BY ROLLBACK", "warn");
+      sfx.play("warn");
     } else {
       await print(OUT.smoke_pass);
       setStage("smoke", "passed", "passed");
       setStage("rollback", "skipped", "not needed");
       await print([["ok", `Version ${sha} is live in production.`]]);
       say("Shipped. Tested, scanned, approved and verified.", "good");
+      showBanner("STAGE CLEAR!");
+      sfx.play("clear");
     }
     finish();
   }
@@ -437,6 +528,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
     const victim = r[Math.floor(Math.random() * r.length)];
     victim.state = "crashed";
     draw(victim);
+    sfx.play("crash");
     msg.textContent = "A pod crashed. Its readiness check fails, so traffic goes only to the healthy pods. No request is lost.";
     await sleep(1400);
     remove(victim);
@@ -444,6 +536,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
     msg.textContent = "Kubernetes starts a replacement. It gets traffic only after its startup and readiness checks pass.";
     await boot(fresh);
     msg.textContent = "Back to full strength. Users never noticed: every request was served.";
+    sfx.play("coin");
   });
 
   spikeBtn.addEventListener("click", async () => {
@@ -469,6 +562,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
     extra.forEach(remove);
     hpa.textContent = "autoscaler: 2 to 6 pods";
     msg.textContent = "Back to two pods. Not one request failed.";
+    sfx.play("clear");
     spikeBtn.disabled = false;
   });
 })();
