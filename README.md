@@ -172,13 +172,5 @@ docs/runbook.md         On-call runbook
 .github/workflows       CI and deploy pipelines
 ```
 
-## Before you publish
-
-Replace `kronjuvel1` / `kronjuvel1` with your GitHub username:
-
-```bash
-grep -rl -i 'kronjuvel1' . --exclude-dir=.git | xargs sed -i 's/kronjuvel1/<you>/g; s/kronjuvel1/<you-lowercase>/g'
-```
-
 Built by **Roberto Santos**, Systems Engineer (IBM Power, IBM i, AIX, RHEL) moving into DevOps.
 [LinkedIn](https://linkedin.com/in/roberto-santos1/)
